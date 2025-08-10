@@ -1,0 +1,30 @@
+/* Custom CSS for USMap tooltip positioning */
+.map-tooltip {
+  transform: translate(var(--tooltip-x, 0), var(--tooltip-y, 0));
+}
+
+.map-tooltip-dynamic {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  transform: translateY(-100%);
+  transition: opacity 0.2s ease-in-out;
+}
+
+.state-path {
+  cursor: pointer;
+  transition: opacity 0.2s ease-in-out, fill 0.2s ease-in-out;
+}
+
+.state-path:hover {
+  opacity: 0.8 !important;
+  stroke-width: 2;
+}
+
+.state-label {
+  pointer-events: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+}

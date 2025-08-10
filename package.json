@@ -1,0 +1,17 @@
+{
+  "name": "electthemnow",
+  "version": "1.0.0",
+  "description": "ElectThemNOW! - Interactive Political Polling Platform",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "backend",
+    "admin",
+    "scraper"
+  ],
+  "scripts": {
+    "dev:frontend": "cd frontend && npm start",
+    "dev:backend": "cd backend && python main.py",
+    "dev": "docker-compose up -d"
+  }
+}

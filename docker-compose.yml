@@ -1,0 +1,157 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:14-alpine
+    container_name: electthemnow_db
+    environment:
+      POSTGRES_DB: electthemnow
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password123
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/sql/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - electthemnow_network
+
+  # Redis for Caching & Celery
+  redis:
+    image: redis:7-alpine
+    container_name: electthemnow_redis
+    ports:
+      - "6379:6379"
+    networks:
+      - electthemnow_network
+
+  # Backend API Server
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: electthemnow_backend
+    environment:
+      DATABASE_URL: postgresql://postgres:password123@postgres:5432/electthemnow
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: your-super-secret-key-change-in-production
+      ENVIRONMENT: development
+    ports:
+      - "8000:8000"
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - ./backend:/app
+    networks:
+      - electthemnow_network
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  # Frontend React App
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: electthemnow_frontend
+    environment:
+      REACT_APP_API_URL: http://localhost:8000
+      REACT_APP_MAPBOX_TOKEN: your-mapbox-token-here
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    networks:
+      - electthemnow_network
+    depends_on:
+      - backend
+
+  # Admin Panel
+  admin:
+    build:
+      context: ./admin
+      dockerfile: Dockerfile
+    container_name: electthemnow_admin
+    environment:
+      REACT_APP_API_URL: http://localhost:8000
+      REACT_APP_AUTH_DOMAIN: your-auth0-domain
+      REACT_APP_AUTH_CLIENT_ID: your-auth0-client-id
+    ports:
+      - "3001:3000"
+    volumes:
+      - ./admin:/app
+      - /app/node_modules
+    networks:
+      - electthemnow_network
+    depends_on:
+      - backend
+
+  # Celery Worker for Background Tasks
+  celery_worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: electthemnow_celery_worker
+    environment:
+      DATABASE_URL: postgresql://postgres:password123@postgres:5432/electthemnow
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: your-super-secret-key-change-in-production
+      ENVIRONMENT: development
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - ./backend:/app
+    networks:
+      - electthemnow_network
+    command: celery -A app.celery worker --loglevel=info
+
+  # Celery Beat for Scheduled Tasks
+  celery_beat:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: electthemnow_celery_beat
+    environment:
+      DATABASE_URL: postgresql://postgres:password123@postgres:5432/electthemnow
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: your-super-secret-key-change-in-production
+      ENVIRONMENT: development
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - ./backend:/app
+    networks:
+      - electthemnow_network
+    command: celery -A app.celery beat --loglevel=info
+
+  # Data Scraper Service
+  scraper:
+    build:
+      context: ./scraper
+      dockerfile: Dockerfile
+    container_name: electthemnow_scraper
+    environment:
+      DATABASE_URL: postgresql://postgres:password123@postgres:5432/electthemnow
+      REDIS_URL: redis://redis:6379/0
+      LOG_LEVEL: INFO
+    depends_on:
+      - postgres
+      - redis
+      - backend
+    volumes:
+      - ./scraper:/app
+      - ./scraper/logs:/app/logs
+    networks:
+      - electthemnow_network
+    profiles:
+      - scraper  # Use 'docker-compose --profile scraper up' to include scraper
+
+volumes:
+  postgres_data:
+
+networks:
+  electthemnow_network:
+    driver: bridge

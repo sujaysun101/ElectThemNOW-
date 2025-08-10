@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Platform-specific theme colors -->
+    <meta name="msapplication-navbutton-color" content="#000000" />
+    <meta name="msapplication-TileColor" content="#000000" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta
+      name="description"
+      content="ElectThemNOW! - Interactive Polling and Electoral Map"
+    />
+    <link rel="apple-touch-icon" href="%PUBLIC_URL%/logo192.png" />
+    <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
+    <title>ElectThemNOW! - Interactive Electoral Map</title>
+    <script>
+      (function() {
+        function setThemeColor() {
+          // Create theme-color meta tag dynamically for supported browsers
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (!meta) {
+            meta = document.createElement('meta');
+            meta.name = 'theme-color';
+            document.getElementsByTagName('head')[0].appendChild(meta);
+          }
+          
+          if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            meta.setAttribute('content', '#000000');
+          } else {
+            meta.setAttribute('content', '#ffffff');
+          }
+        }
+        
+        // Only set theme color if browser supports it
+        if (window.matchMedia) {
+          setThemeColor();
+          window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', setThemeColor);
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <div id="root"></div>
+  </body>
+</html>
