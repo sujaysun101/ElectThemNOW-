@@ -1,11 +1,16 @@
 from fastapi import HTTPException, Depends, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from typing import Dict, Any
-import redis
-from datetime import datetime, timedelta
+from datetime import datetime, timezone
+import hmac
 import json
+import logging
+
+import redis
 
 from .config import settings
+
+logger = logging.getLogger(__name__)
 
 # Redis connection for rate limiting
 redis_client = redis.from_url(settings.REDIS_URL)
@@ -18,19 +23,24 @@ async def verify_api_key(
     Verify API key and return user information with rate limiting
     """
     token = credentials.credentials
-    
-    # Check if API key exists
-    if token not in settings.API_KEYS:
+
+    # Timing-safe API key lookup
+    matched_data = None
+    for configured_key, meta in settings.API_KEYS.items():
+        if hmac.compare_digest(token, configured_key):
+            matched_data = meta
+            break
+    if matched_data is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid API key"
         )
-    
-    api_key_data = settings.API_KEYS[token].copy()
+
+    api_key_data = matched_data.copy()
     user_id = api_key_data["user_id"]
-    
+
     # Check rate limits
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     hour_key = f"{settings.RATE_LIMIT_REDIS_PREFIX}hour:{user_id}:{now.strftime('%Y%m%d%H')}"
     day_key = f"{settings.RATE_LIMIT_REDIS_PREFIX}day:{user_id}:{now.strftime('%Y%m%d')}"
     
@@ -67,10 +77,9 @@ async def verify_api_key(
         api_key_data["requests_this_hour"] = hourly_count + 1
         api_key_data["requests_today"] = daily_count + 1
         
-    except redis.RedisError:
-        # If Redis is down, allow requests but log the issue
-        # In production, you might want to fail closed instead
-        pass
+    except redis.RedisError as exc:
+        logger.warning("Redis rate-limiter unavailable for user %s: %s", user_id, exc)
+        api_key_data["rate_limit_status"] = "degraded"
     
     return api_key_data
 
