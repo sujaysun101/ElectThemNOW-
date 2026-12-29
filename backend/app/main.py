@@ -76,9 +76,18 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.ALLOWED_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return response
 
 # Security scheme
 security = HTTPBearer()
@@ -130,10 +139,10 @@ async def api_info(
             }
         },
         "data_freshness": {
-            "last_scrape": "2024-08-02T09:00:00Z",
-            "next_scrape": "2024-08-03T09:00:00Z",
-            "total_polls_today": 47,
-            "total_active_races": 435
+            "last_scrape": None,
+            "next_scrape": None,
+            "status": "unknown",
+            "note": "Live scraper metadata not attached in this instance",
         }
     }
 
